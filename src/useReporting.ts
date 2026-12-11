@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 export type Remote={id:string;token:string;dueAt?:string};
-type Attempt={name:string;group:string;answers:(number|null)[];remote?:Remote};
+type Attempt={name:string;group:string;answers:(number|string|null)[];remote?:Remote};
 type Patch=Partial<Attempt>&{step?:number;finished?:boolean;date?:string};
 export function useReporting(a:Attempt, update:(patch:Patch)=>void) {
  const [enabled,setEnabled]=useState<boolean|null>(null);

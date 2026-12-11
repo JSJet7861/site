@@ -10,6 +10,22 @@ test('class normalization and strict server scoring',()=>{
   assert.equal(validateAnswers([0,1,0,0,2]),4);assert.equal(validateAnswers([1,0,1,1,0]),0);
 });
 
+test('individual report shows scores, mistakes and reflection without exposing late results',()=>{
+ const text=reportText({class_name:'6А',started_at:'2026-12-11T09:00:00Z',due_at:'2026-12-11T09:10:00Z',attempts:[
+  {id:'one',name:'Анна',score:3,answers:[0,0,0,0,1],finished_at:'2026-12-11T09:05:00Z'},
+  {id:'two',name:'Борис',score:4,answers:[0,1,0,0,0],finished_at:'2026-12-11T09:12:00Z'},
+  {id:'three',name:'Вера',score:null,answers:null,finished_at:null}
+ ]});
+ assert.match(text,/1\. Анна · класс 6А\nРезультат: 3 из 4 \(75%\)/);
+ assert.match(text,/Вопрос 1: верно — выбран А/);
+ assert.match(text,/Вопрос 2: неверно — выбран А; правильный ответ Б/);
+ assert.match(text,/Самооценка: Исследователь-проектировщик/);
+ assert.match(text,/Завершено: 11\.12\.2026, 12:05:00 \(Москва\)/);
+ assert.match(text,/2\. Борис · класс 6А\nСтатус: не завершил к моменту среза\./);
+ assert.match(text,/3\. Вера · класс 6А\nСтатус: не завершил к моменту среза\./);
+ assert.doesNotMatch(text,/Результат: 4 из 4/);
+});
+
 test('real PostgreSQL migration, batch isolation, retries, deadlines, permissions and immutable snapshot',async()=>{
   const db=new PGlite();
   try{

@@ -1,7 +1,7 @@
 import {Receiver} from '@upstash/qstash';
 import {uuid,reportText} from '../server/core.mjs';
 import {rpc,db,json,configured,mailProvider} from '../server/services.mjs';
-import {sendSmtpReport,safeSmtpRetry} from '../server/mail.mjs';
+import {sendSmtpReport,safeSmtpRetry,sendBrevoReport} from '../server/mail.mjs';
 export const config={api:{bodyParser:false}};
 export default async function handler(req,res) {
   if (req.method!=='POST') return json(res,405,{error:'Method not allowed'});
@@ -17,16 +17,18 @@ export default async function handler(req,res) {
     if (!uuid(batchId)) return json(res,400,{error:'Invalid batch'});
     const batch=await rpc('quiz_snapshot',{p_batch:batchId});
     if (batch.sent_at) return json(res,200,{sent:true});
-    if(mailProvider()==='smtp'){
-      const claim=`smtp:claimed:${batch.id}`;
+    if(['smtp','brevo'].includes(mailProvider())){
+      const provider=mailProvider();
+      const claim=`${provider}:claimed:${batch.id}`;
       const claimed=await db(`quiz_batches?id=eq.${batch.id}&email_id=is.null&sent_at=is.null`,{method:'PATCH',body:{email_id:claim}});
-      if(!claimed.length)return json(res,409,{error:'SMTP delivery already claimed; check mailbox before retrying'});
+      if(!claimed.length)return json(res,409,{error:'Delivery already claimed; check provider before retrying'});
       let emailId;
-      try{emailId=await sendSmtpReport(batch);}
+      try{emailId=await (provider==='brevo'?sendBrevoReport(batch):sendSmtpReport(batch));}
       catch(error){
-        if(safeSmtpRetry(error))await db(`quiz_batches?id=eq.${batch.id}&email_id=eq.${encodeURIComponent(claim)}`,{method:'PATCH',body:{email_id:null}});
-        console.error('Report SMTP failed',{code:error.code||'unknown',command:error.command||'unknown',safeToRetry:safeSmtpRetry(error)});
-        return json(res,503,{error:'SMTP delivery failed; retry or review required'});
+        const retry=provider==='brevo'?error.safeToRetry===true:safeSmtpRetry(error);
+        if(retry)await db(`quiz_batches?id=eq.${batch.id}&email_id=eq.${encodeURIComponent(claim)}`,{method:'PATCH',body:{email_id:null}});
+        console.error('Report delivery failed',{provider,code:error.code||'unknown',safeToRetry:retry});
+        return json(res,503,{error:'Delivery failed; retry or review required'});
       }
       await db(`quiz_batches?id=eq.${batch.id}`,{method:'PATCH',body:{sent_at:new Date().toISOString(),email_id:emailId}});
       return json(res,200,{sent:true});

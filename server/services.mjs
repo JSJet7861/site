@@ -1,6 +1,12 @@
 export const required = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','QSTASH_TOKEN','QSTASH_CURRENT_SIGNING_KEY','QSTASH_NEXT_SIGNING_KEY','REPORT_TO','APP_URL'];
 export const mailProvider = () => process.env.MAIL_PROVIDER || 'resend';
-export const configured = () => required.every(key=>Boolean(process.env[key])) && (mailProvider()==='smtp' ? Boolean(process.env.SMTP_USER&&process.env.SMTP_PASSWORD) : Boolean(process.env.RESEND_API_KEY&&process.env.REPORT_FROM));
+export const configured = () => {
+ const ready=required.every(key=>Boolean(process.env[key]));
+ const provider=mailProvider();
+ if(provider==='brevo')return ready&&Boolean(process.env.BREVO_API_KEY&&process.env.REPORT_FROM);
+ if(provider==='smtp')return ready&&Boolean(process.env.SMTP_USER&&process.env.SMTP_PASSWORD);
+ return provider==='resend'&&ready&&Boolean(process.env.RESEND_API_KEY&&process.env.REPORT_FROM);
+};
 export const databaseConfigured = () => ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','APP_URL'].every(key=>Boolean(process.env[key]));
 export async function db(path, {method='GET', body}={}) {
   const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, {method, signal:AbortSignal.timeout(15000), headers:{apikey:process.env.SUPABASE_SERVICE_ROLE_KEY,Authorization:`Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
