@@ -1,0 +1,12 @@
+@media(max-width:380px){
+ header{gap:8px;padding-top:16px;padding-bottom:16px}
+ .brand{gap:8px;flex-shrink:0;font-size:13px}
+ .brand>span:last-child{white-space:nowrap}
+ .brand .logo{width:32px;height:32px;font-size:22px}
+ .brand small{font-size:7.5px;letter-spacing:1.3px;white-space:nowrap}
+ header>.text-button{font-size:12px;line-height:1.4}
+}
+@media(max-width:360px){
+ .question .actions{flex-direction:column-reverse;align-items:stretch}
+ .question .actions>.primary,.question .actions>.secondary{width:100%;min-height:48px}
+}
