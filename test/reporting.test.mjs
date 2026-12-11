@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {normalizeClass,validateAnswers,reportText} from '../server/core.mjs';
+
+test('class normalization and strict server scoring',()=>{
+  assert.equal(normalizeClass(' 6 а '),'6А');assert.equal(normalizeClass('6a'),'6А');
+  assert.throws(()=>normalizeClass(''));assert.throws(()=>validateAnswers([0,1,0,0,null]));
+  assert.equal(validateAnswers([0,1,0,0,2]),4);assert.equal(validateAnswers([1,0,1,1,0]),0);
+});
+
+test('real PostgreSQL migration, batch isolation, retries, deadlines, permissions and immutable snapshot',async()=>{
+  const db=new PGlite();
+  try{
+    await db.exec('create role anon; create role authenticated; create role service_role;');
+    await db.exec(await readFile(new URL('../supabase/migrations/001_quiz.sql',import.meta.url),'utf8'));
+    const start=async(id,group='6А',token='secret')=>(await db.query('select quiz_start($1,$2,$3,$4) as b',[id,token,'Ученик',group])).rows[0].b;
+    const id1=crypto.randomUUID(),id2=crypto.randomUUID(),id3=crypto.randomUUID();
+    const b1=await start(id1),b2=await start(id2),b3=await start(id3,'7Б');
+    assert.equal(b1.id,b2.id);assert.notEqual(b1.id,b3.id);
+    assert.equal(Date.parse(b1.due_at)-Date.parse(b1.started_at),600000);
+    assert.equal((await start(id1)).id,b1.id);
+    assert.equal((await db.query('select count(*)::int as n from quiz_attempts')).rows[0].n,3);
+    await assert.rejects(start(id1,'6А','wrong'));
+    await assert.rejects(db.query('select quiz_snapshot($1)',[b1.id]));
+    const finish=async(id,answers=[0,1,0,0,2],token='secret')=>(await db.query('select quiz_finish($1,$2,$3,$4) as a',[id,token,JSON.stringify(answers),validateAnswers(answers)])).rows[0].a;
+    await assert.rejects(finish(id1,[0,1,0,0,2],'wrong'));
+    assert.equal((await finish(id1)).score,4);
+    assert.equal((await finish(id1,[1,0,1,1,0])).score,4);
+    await db.query("update quiz_batches set due_at=now()-interval '1 second' where id=$1",[b1.id]);
+    await db.query("update quiz_attempts set finished_at=now()-interval '2 seconds' where id=$1",[id1]);
+    const snap=async()=>(await db.query('select quiz_snapshot($1) as b',[b1.id])).rows[0].b;
+    const frozen=await snap();
+    assert.equal(frozen.snapshot.attempts.length,2);
+    assert.equal((await finish(id2)).includedInReport,false);
+    assert.deepEqual((await snap()).snapshot,frozen.snapshot);
+    assert.notEqual((await start(crypto.randomUUID())).id,b1.id);
+    const text=reportText(frozen.snapshot);
+    assert.match(text,/Начали: 2/);assert.match(text,/Завершили за 10 минут: 1/);
+    assert.match(text,/Средний балл: 4.00/);assert.doesNotMatch(text,/secret/);
+    await db.exec('set role anon');
+    await assert.rejects(db.query('select * from quiz_attempts'));
+    await assert.rejects(db.query('select quiz_snapshot($1)',[b1.id]));
+  }finally{await db.close();}
+});

@@ -4,5 +4,7 @@ dist/
 *.zip
 .sites/
 .vercel/
+.env*
+!.env.example
 
 .vercel
