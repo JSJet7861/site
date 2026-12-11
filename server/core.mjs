@@ -9,8 +9,8 @@ export function normalizeClass(value) {
 export function validateAnswers(answers) {
   if (!Array.isArray(answers) || answers.length !== 5 || !answers.slice(0,4).every(v => Number.isInteger(v) && v >= 0 && v < 2)) throw new Error('Ответь на все пять вопросов.');
   const reflection=answers[4];
-  // Keep accepting numeric reflections from already-open older clients.
-  if (!(typeof reflection==='string' && reflection.trim().length>0 && reflection.length<=3000) && !(Number.isInteger(reflection)&&reflection>=0&&reflection<3)) throw new Error('Напиши ответ на пятый вопрос (до 3000 символов).');
+  // Keep accepting free reflections from previously opened clients.
+  if (!(typeof reflection==='string' && reflection.trim().length>0 && reflection.length<=3000) && !(Number.isInteger(reflection)&&reflection>=0&&reflection<3)) throw new Error('Ответь на пятый вопрос.');
   return answerKey.reduce((n, correct, i) => n + (answers[i] === correct ? 1 : 0), 0);
 }
 export function reportText(snapshot) {
@@ -27,5 +27,5 @@ export function reportText(snapshot) {
       ...answerKey.map((correct,i)=>`Вопрос ${i+1}: ${a.answers[i]===correct?'верно':'неверно'} — выбран ${letter(a.answers[i])}${a.answers[i]===correct?'':`; правильный ответ ${letter(correct)}`}`),
       `Самооценка: ${typeof a.answers[4]==='string'?a.answers[4]:roles[a.answers[4]]}`,`Завершено: ${format(a.finished_at)} (Москва)`,''];
   });
-  return [`Маршрут памяти — класс ${snapshot.class_name}`, `Начало: ${format(snapshot.started_at)} (Москва)`, `Срез результатов: ${format(snapshot.due_at)} (Москва)`, `Начали: ${snapshot.attempts.length}`, `Завершили за 10 минут: ${completed.length}`, `Не завершили к моменту среза: ${snapshot.attempts.length-completed.length}`, `Средний балл: ${average}${completed.length ? ' из 4' : ''}`, '', 'Ошибки по вопросам (среди завершённых работ):', ...answerKey.map((key,i)=>`${i+1}. Ошиблись: ${completed.filter(a=>a.answers[i]!==key).length} из ${completed.length}`), '', 'Свободные ответы на пятый вопрос приведены ниже у каждого ученика.', '', 'Результаты учеников:', ...students, 'Ответы после времени среза сохраняются в базе, но не изменяют этот отчёт.'].join('\n');
+  return [`Маршрут памяти — класс ${snapshot.class_name}`, `Начало: ${format(snapshot.started_at)} (Москва)`, `Срез результатов: ${format(snapshot.due_at)} (Москва)`, `Начали: ${snapshot.attempts.length}`, `Завершили за 10 минут: ${completed.length}`, `Не завершили к моменту среза: ${snapshot.attempts.length-completed.length}`, `Средний балл: ${average}${completed.length ? ' из 4' : ''}`, '', 'Ошибки по вопросам (среди завершённых работ):', ...answerKey.map((key,i)=>`${i+1}. Ошиблись: ${completed.filter(a=>a.answers[i]!==key).length} из ${completed.length}`), '', 'Самооценка каждого ученика приведена ниже.', '', 'Результаты учеников:', ...students, 'Ответы после времени среза сохраняются в базе, но не изменяют этот отчёт.'].join('\n');
 }
