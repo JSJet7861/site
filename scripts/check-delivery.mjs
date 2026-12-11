@@ -9,8 +9,8 @@ process.env.APP_URL=origin;
 const config=await fetch(origin+'/api/config').then(r=>r.json());
 assert.equal(config.reportsEnabled,true,'Report delivery must be configured');
 const students=[
- {id:crypto.randomUUID(),token:crypto.randomUUID(),name:'Тестовый ученик — все верно',answers:[0,1,0,0,0],score:4},
- {id:crypto.randomUUID(),token:crypto.randomUUID(),name:'Тестовый ученик — одна ошибка',answers:[0,0,0,0,1],score:3},
+ {id:crypto.randomUUID(),token:crypto.randomUUID(),name:'Тестовый ученик — все верно',answers:[0,1,0,0,'Теперь я внимательнее смотрю на свой город.\nХочу беречь его памятники.'],score:4},
+ {id:crypto.randomUUID(),token:crypto.randomUUID(),name:'Тестовый ученик — одна ошибка',answers:[0,0,0,0,'Я сделал первые открытия и хочу узнать больше об истории Новгорода.'],score:3},
  {id:crypto.randomUUID(),token:crypto.randomUUID(),name:'Тестовый ученик — не завершил'}
 ];
 const group=normalizeClass('ТЕСТПОЧТЫ-'+crypto.randomUUID().slice(0,8));
@@ -41,8 +41,7 @@ try{
    assert.match(text,/Результат: 4 из 4 \(100%\)/);
    assert.match(text,/Результат: 3 из 4 \(75%\)/);
    assert.match(text,/Вопрос 2: неверно — выбран А; правильный ответ Б/);
-   assert.match(text,/Самооценка: Хранитель и соавтор города/);
-   assert.match(text,/Самооценка: Исследователь-проектировщик/);
+   for(const student of students.filter(s=>s.answers))assert.ok(text.includes('Самооценка: '+student.answers[4]));
    assert.match(text,/Статус: не завершил к моменту среза/);
    console.log('Individual report details verified for both completed students and the unfinished attempt.');
    for(const student of students)await db(`quiz_attempts?id=eq.${student.id}`,{method:'DELETE'});
