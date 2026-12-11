@@ -3,3 +3,6 @@ dist/
 *.tar.gz
 *.zip
 .sites/
+.vercel/
+
+.vercel
